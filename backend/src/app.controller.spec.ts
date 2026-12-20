@@ -1,22 +1,21 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { Test } from '@nestjs/testing';
 import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
+import { DataSource } from 'typeorm';
 
 describe('AppController', () => {
-  let appController: AppController;
-
-  beforeEach(async () => {
-    const app: TestingModule = await Test.createTestingModule({
+  it('reports ok when the database responds', async () => {
+    const dataSource = {
+      query: vi.fn().mockResolvedValue([{ '?column?': 1 }]),
+    };
+    const moduleRef = await Test.createTestingModule({
       controllers: [AppController],
-      providers: [AppService],
+      providers: [{ provide: DataSource, useValue: dataSource }],
     }).compile();
 
-    appController = app.get<AppController>(AppController);
-  });
-
-  describe('root', () => {
-    it('should return "Hello World!"', () => {
-      expect(appController.getHello()).toBe('Hello World!');
+    await expect(moduleRef.get(AppController).health()).resolves.toEqual({
+      status: 'ok',
+      database: 'up',
     });
+    expect(dataSource.query).toHaveBeenCalledWith('SELECT 1');
   });
 });

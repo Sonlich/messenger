@@ -1,31 +1,72 @@
-import {useEffect, useState} from 'react'
+import { type PropsWithChildren, useEffect } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import RegisterPage from "./pages/auth/RegisterPage";
+import LoginPage from "./pages/auth/LoginPage";
+import ChatPage from "./pages/chat/ChatPage";
+import { useAuthStore } from "./stores/authStore";
 
-type Health = { status: string; database: string }
+const Splash = () => (
+  <div className="flex h-dvh items-center justify-center bg-slate-100 text-sm text-slate-500">
+    Loading...
+  </div>
+);
 
-function App() {
-  const [health, setHealth] = useState<Health | null>(null)
-  const [error, setError] = useState<string | null>(null)
+const useAuthGate = () => {
+  const user = useAuthStore((s) => s.user);
+  const ready = useAuthStore((s) => s.status === "ready");
+  return { user, ready };
+};
 
-    useEffect(() => {
-        fetch('/api/health')
-            .then((res) => {
-                if (!res.ok) throw new Error(`HTTP ${res.status}`)   // 500, 404 і т.д. вважаємо помилкою
-                return res.json() as Promise<Health>
-            })
-            .then(setHealth)
-            .catch((e: Error) => setError(e.message))
-    }, [])
+const GuestOnly = ({ children }: PropsWithChildren) => {
+  const { user, ready } = useAuthGate();
+  if (!ready) return <Splash />;
+  return user ? <Navigate to="/" replace /> : children;
+};
 
-    return (
-    <>
-        <div className="w-full max-w-sm rounded-2xl bg-white p-8 shadow-lg">
-            <h1 className="mb-4 text-2xl font-semibold text-slate-800">Messenger</h1>
-            {health && <p className="text-emerald-600">Backend is working, BD is: {health.database}</p>}
-            {error && <p className="text-red-600">Backend error: {error}</p>}
-            {!health && !error && <p className="text-slate-500">Checking...</p>}
-        </div>
-    </>
-  )
-}
+const Protected = ({ children }: PropsWithChildren) => {
+  const { user, ready } = useAuthGate();
+  if (!ready) return <Splash />;
+  return user ? children : <Navigate to="/login" replace />;
+};
 
-export default App
+const App = () => {
+  const loadMe = useAuthStore((s) => s.loadMe);
+
+  useEffect(() => {
+    void loadMe();
+  }, [loadMe]);
+
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <Protected>
+              <ChatPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/login"
+          element={
+            <GuestOnly>
+              <LoginPage />
+            </GuestOnly>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <GuestOnly>
+              <RegisterPage />
+            </GuestOnly>
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+};
+
+export default App;

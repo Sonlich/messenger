@@ -6,8 +6,6 @@ services:
       POSTGRES_USER: ${DB_USER:-messenger}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-messenger}
       POSTGRES_DB: ${DB_NAME:-messenger}
-    ports:
-      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -16,7 +14,6 @@ services:
       timeout: 5s
       retries: 10
 
-  # 2) NestJS
   backend:
     build: ./backend
     restart: unless-stopped
@@ -27,25 +24,28 @@ services:
       DB_USER: ${DB_USER:-messenger}
       DB_PASSWORD: ${DB_PASSWORD:-messenger}
       DB_NAME: ${DB_NAME:-messenger}
-      DB_SYNC: "true"
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       UPLOAD_DIR: /app/uploads
-    ports:
-      - "3000:3000"
     volumes:
       - uploads:/app/uploads
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:3000/api/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
 
-  # 3) React + nginx
   frontend:
     build: ./frontend
     restart: unless-stopped
     ports:
       - "8080:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   pgdata:
